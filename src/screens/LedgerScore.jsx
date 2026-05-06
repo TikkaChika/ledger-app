@@ -274,7 +274,7 @@ export default function LedgerScore({ onNavigate }) {
           { label: "Home",    icon: <HomeIcon />,         screen: "dashboard" },
           { label: "Pulse",   icon: <PulseIcon />,        screen: "pulse" },
           { label: "Ledge",   icon: <LedgeIcon active />, screen: null },
-          { label: "Profile", icon: <ProfileIcon />,      screen: null },
+          { label: "Profile", icon: <ProfileIcon />,      screen: "ledgeChat" },
         ].map(({ label, icon, screen }) => (
           <button
             key={label}

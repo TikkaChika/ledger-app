@@ -95,7 +95,7 @@ const navItems = [
   { label: "Home", icon: (active) => <HomeIcon active={active} />, active: true, screen: null },
   { label: "Pulse", icon: () => <PulseIcon />, active: false, screen: "pulse" },
   { label: "Ledge", icon: () => <LedgeIcon />, active: false, screen: "ledger" },
-  { label: "Profile", icon: () => <ProfileIcon />, active: false, screen: null },
+  { label: "Profile", icon: () => <ProfileIcon />, active: false, screen: "ledgeChat" },
 ]
 
 function ChevronIcon() {
@@ -126,7 +126,9 @@ export default function Dashboard({ onNavigate, gems = 240 }) {
 
   useEffect(() => {
     const apiKey = import.meta.env.VITE_ANTHROPIC_API_KEY
+    console.log("[OneChange] API key present:", !!apiKey)
     if (!apiKey) {
+      console.warn("[OneChange] No VITE_ANTHROPIC_API_KEY found — using fallback")
       setNudge(FALLBACK)
       setNudgeLoading(false)
       return
@@ -134,10 +136,10 @@ export default function Dashboard({ onNavigate, gems = 240 }) {
     fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
-        "content-type": "application/json",
+        "Content-Type": "application/json",
         "x-api-key": apiKey,
         "anthropic-version": "2023-06-01",
-        "anthropic-dangerous-allow-browser": "true",
+        "anthropic-dangerous-direct-browser-access": "true",
       },
       body: JSON.stringify({
         model: "claude-sonnet-4-6",
@@ -151,12 +153,20 @@ export default function Dashboard({ onNavigate, gems = 240 }) {
         ],
       }),
     })
-      .then((r) => r.json())
+      .then((r) => {
+        console.log("[OneChange] HTTP status:", r.status)
+        return r.json()
+      })
       .then((data) => {
+        console.log("[OneChange] Full response:", data)
         const text = data?.content?.[0]?.text
+        console.log("[OneChange] Extracted text:", text)
         setNudge(text || FALLBACK)
       })
-      .catch(() => setNudge(FALLBACK))
+      .catch((err) => {
+        console.error("[OneChange] Fetch error:", err)
+        setNudge(FALLBACK)
+      })
       .finally(() => setNudgeLoading(false))
   }, [])
 

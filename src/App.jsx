@@ -4,6 +4,7 @@ import Dashboard from "./screens/Dashboard"
 import Recurring from "./screens/Recurring"
 import Pulse from "./screens/Pulse"
 import LedgerScore from "./screens/LedgerScore"
+import LedgeChat from "./screens/LedgeChat"
 
 function App() {
   const [screen, setScreen] = useState("onboarding")
@@ -21,6 +22,7 @@ function App() {
         {screen === "recurring"   && <Recurring onNavigate={setScreen} />}
         {screen === "pulse"       && <Pulse onNavigate={setScreen} gems={gems} onAddGems={addGems} />}
         {screen === "ledger"      && <LedgerScore onNavigate={setScreen} />}
+        {screen === "ledgeChat"   && <LedgeChat onNavigate={setScreen} gems={gems} />}
       </div>
     </div>
   )

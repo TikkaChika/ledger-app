@@ -1,4 +1,4 @@
-import { useState, useRef } from "react"
+import { useState, useRef, useEffect } from "react"
 
 const GREEN = "#00e5a0"
 const BG = "#141414"
@@ -76,19 +76,67 @@ const categories = [
   { name: "Other", amount: 36, pct: 11, color: "#555" },
 ]
 
-const ANSWERS = ["28%", "41%", "53%", "67%"]
-const CORRECT_IDX = 2
+const FALLBACK_QUIZ = {
+  question: "What % of your spending was food delivery this week?",
+  options: [
+    { id: "a", label: "A", value: "28%" },
+    { id: "b", label: "B", value: "41%" },
+    { id: "c", label: "C", value: "53%" },
+    { id: "d", label: "D", value: "67%" },
+  ],
+  correctId: "c",
+  explanation: "You spent 53% ($180) on food delivery — more than half your weekly budget on one category.",
+}
 
 export default function Pulse({ onNavigate, gems, onAddGems }) {
   const [selected, setSelected] = useState(null)
   const [gemsAwarded, setGemsAwarded] = useState(false)
   const [showModal, setShowModal] = useState(false)
+  const [quizLoading, setQuizLoading] = useState(true)
+  const [quizData, setQuizData] = useState(null)
   const timerRef = useRef(null)
 
-  function handleAnswer(idx) {
+  useEffect(() => {
+    const apiKey = import.meta.env.VITE_ANTHROPIC_API_KEY
+    if (!apiKey) {
+      setQuizData(FALLBACK_QUIZ)
+      setQuizLoading(false)
+      return
+    }
+    fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+        "anthropic-dangerous-direct-browser-access": "true",
+      },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-6",
+        max_tokens: 1000,
+        system: "You are a financial literacy quiz generator. Generate one multiple choice question based on spending data. Respond in JSON only, no markdown, no backticks. Format: { question: string, options: [{ id: string, label: string, value: string }], correctId: string, explanation: string }",
+        messages: [
+          {
+            role: "user",
+            content: "Spending this week: Food delivery $180 (53%), Subscriptions $90 (26%), Shopping $34 (10%), Other $36 (11%). Total $340. Generate one MCQ question testing awareness of these numbers.",
+          },
+        ],
+      }),
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        const raw = data?.content?.[0]?.text
+        const parsed = JSON.parse(raw)
+        setQuizData(parsed)
+      })
+      .catch(() => setQuizData(FALLBACK_QUIZ))
+      .finally(() => setQuizLoading(false))
+  }, [])
+
+  function handleAnswer(id) {
     if (selected !== null) return
-    setSelected(idx)
-    if (idx === CORRECT_IDX && !gemsAwarded) {
+    setSelected(id)
+    if (id === quizData?.correctId && !gemsAwarded) {
       onAddGems(30)
       setGemsAwarded(true)
       timerRef.current = setTimeout(() => setShowModal(true), 1000)
@@ -101,7 +149,7 @@ export default function Pulse({ onNavigate, gems, onAddGems }) {
   }
 
   const isAnswered = selected !== null
-  const isCorrect = selected === CORRECT_IDX
+  const isCorrect = selected === quizData?.correctId
 
   return (
     <div className="relative flex flex-col h-[844px]" style={{ backgroundColor: BG }}>
@@ -114,6 +162,10 @@ export default function Pulse({ onNavigate, gems, onAddGems }) {
         @keyframes slideUp {
           from { transform: translateY(64px); opacity: 0; }
           to   { transform: translateY(0);    opacity: 1; }
+        }
+        @keyframes shimmer {
+          0%, 100% { opacity: 0.4; }
+          50%       { opacity: 0.7; }
         }
       `}</style>
 
@@ -230,55 +282,65 @@ export default function Pulse({ onNavigate, gems, onAddGems }) {
           </div>
 
           <div className="px-4 pb-3">
-            <p className="text-white/70 text-sm leading-relaxed">
-              What % of your spending was food delivery this week?
-            </p>
+            {quizLoading ? (
+              <div className="h-4 rounded-full w-4/5" style={{ backgroundColor: "#2a2a2a", animation: "shimmer 1.4s ease-in-out infinite" }} />
+            ) : (
+              <p className="text-white/70 text-sm leading-relaxed">{quizData?.question}</p>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-2 px-4 pb-4">
-            {ANSWERS.map((answer, idx) => {
-              const letter = ["A", "B", "C", "D"][idx]
-              let bg = "#252525"
-              let textColor = "white"
-              let opacity = 1
+            {quizLoading
+              ? Array.from({ length: 4 }).map((_, i) => (
+                  <div
+                    key={i}
+                    className="h-11 rounded-xl"
+                    style={{ backgroundColor: "#252525", animation: `shimmer 1.4s ease-in-out ${i * 0.1}s infinite` }}
+                  />
+                ))
+              : quizData?.options.map((opt) => {
+                  let bg = "#252525"
+                  let textColor = "white"
+                  let opacity = 1
 
-              if (isAnswered) {
-                if (idx === CORRECT_IDX) {
-                  bg = GREEN + "22"
-                  textColor = GREEN
-                } else if (idx === selected) {
-                  bg = "#ef444422"
-                  textColor = "#ef4444"
-                } else {
-                  opacity = 0.35
-                }
-              }
+                  if (isAnswered) {
+                    if (opt.id === quizData.correctId) {
+                      bg = GREEN + "22"
+                      textColor = GREEN
+                    } else if (opt.id === selected) {
+                      bg = "#ef444422"
+                      textColor = "#ef4444"
+                    } else {
+                      opacity = 0.35
+                    }
+                  }
 
-              return (
-                <button
-                  key={idx}
-                  onClick={() => handleAnswer(idx)}
-                  disabled={isAnswered}
-                  className="flex items-center gap-2 px-3 py-3 rounded-xl text-left transition-all"
-                  style={{ backgroundColor: bg, opacity }}
-                >
-                  <span
-                    className="text-xs font-bold w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0"
-                    style={{
-                      backgroundColor:
-                        isAnswered && idx === CORRECT_IDX ? GREEN
-                        : isAnswered && idx === selected ? "#ef4444"
-                        : "#3a3a3a",
-                      color:
-                        isAnswered && (idx === CORRECT_IDX || idx === selected) ? "white" : "#aaa",
-                    }}
-                  >
-                    {letter}
-                  </span>
-                  <span className="text-sm font-medium" style={{ color: textColor }}>{answer}</span>
-                </button>
-              )
-            })}
+                  return (
+                    <button
+                      key={opt.id}
+                      onClick={() => handleAnswer(opt.id)}
+                      disabled={isAnswered}
+                      className="flex items-center gap-2 px-3 py-3 rounded-xl text-left transition-all"
+                      style={{ backgroundColor: bg, opacity }}
+                    >
+                      <span
+                        className="text-xs font-bold w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0"
+                        style={{
+                          backgroundColor:
+                            isAnswered && opt.id === quizData.correctId ? GREEN
+                            : isAnswered && opt.id === selected ? "#ef4444"
+                            : "#3a3a3a",
+                          color:
+                            isAnswered && (opt.id === quizData.correctId || opt.id === selected) ? "white" : "#aaa",
+                        }}
+                      >
+                        {opt.label}
+                      </span>
+                      <span className="text-sm font-medium" style={{ color: textColor }}>{opt.value}</span>
+                    </button>
+                  )
+                })
+            }
           </div>
 
           {isAnswered && (
@@ -291,8 +353,8 @@ export default function Pulse({ onNavigate, gems, onAddGems }) {
               }}
             >
               {isCorrect
-                ? "Correct! You spent 53% on food delivery. That's your One Change this week."
-                : "Not quite. The answer is 53%."}
+                ? quizData?.explanation
+                : `Not quite. ${quizData?.options.find((o) => o.id === quizData?.correctId)?.value} is correct.`}
             </div>
           )}
         </div>
@@ -307,7 +369,7 @@ export default function Pulse({ onNavigate, gems, onAddGems }) {
           { label: "Home", icon: <HomeIcon />, screen: "dashboard" },
           { label: "Pulse", icon: <PulseIcon active />, screen: null },
           { label: "Ledge", icon: <LedgeIcon />, screen: "ledger" },
-          { label: "Profile", icon: <ProfileIcon />, screen: null },
+          { label: "Profile", icon: <ProfileIcon />, screen: "ledgeChat" },
         ].map(({ label, icon, screen }) => (
           <button
             key={label}

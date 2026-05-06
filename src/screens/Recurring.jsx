@@ -13,13 +13,6 @@ function BackIcon() {
   )
 }
 
-function ChevronIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="#555" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4">
-      <path d="M9 18l6-6-6-6" />
-    </svg>
-  )
-}
 
 function HomeIcon({ active }) {
   return (
@@ -70,7 +63,7 @@ const navItems = [
   { label: "Home",    icon: () => <HomeIcon />,    screen: "dashboard" },
   { label: "Pulse",   icon: () => <PulseIcon />,   screen: "pulse" },
   { label: "Ledge",   icon: () => <LedgeIcon />,   screen: "ledger" },
-  { label: "Profile", icon: () => <ProfileIcon />, screen: null },
+  { label: "Profile", icon: () => <ProfileIcon />, screen: "ledgeChat" },
 ]
 
 export default function Recurring({ onNavigate }) {
