@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, useEffect } from "react"
 
 const GREEN = "#00e5a0"
 const BG = "#141414"
@@ -117,11 +117,61 @@ function RepeatIcon() {
   )
 }
 
+const FALLBACK = "You've spent $180 on food delivery this month. Cook 3× this week and save $60."
+
 export default function Dashboard({ onNavigate, gems = 240 }) {
   const [dismissed, setDismissed] = useState(false)
+  const [nudge, setNudge] = useState(null)
+  const [nudgeLoading, setNudgeLoading] = useState(true)
+
+  useEffect(() => {
+    const apiKey = import.meta.env.VITE_ANTHROPIC_API_KEY
+    if (!apiKey) {
+      setNudge(FALLBACK)
+      setNudgeLoading(false)
+      return
+    }
+    fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+        "anthropic-dangerous-allow-browser": "true",
+      },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-6",
+        max_tokens: 1000,
+        system: "You are Ledge, a brutally honest but supportive financial coach for college students. You give one specific, actionable recommendation based on spending data. Keep it under 2 sentences. Be direct, not preachy. Never say you are an AI.",
+        messages: [
+          {
+            role: "user",
+            content: "My spending this week: Food delivery $180 (53%), Subscriptions $90 (26%), Shopping $34 (10%), Other $36 (11%). Total: $340. Last week I spent $210. Give me my One Change.",
+          },
+        ],
+      }),
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        const text = data?.content?.[0]?.text
+        setNudge(text || FALLBACK)
+      })
+      .catch(() => setNudge(FALLBACK))
+      .finally(() => setNudgeLoading(false))
+  }, [])
 
   return (
     <div className="flex flex-col h-[844px]" style={{ backgroundColor: BG }}>
+      <style>{`
+        @keyframes fadeIn {
+          from { opacity: 0; transform: translateY(4px); }
+          to   { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes pulse {
+          0%, 100% { opacity: 0.4; }
+          50%       { opacity: 0.7; }
+        }
+      `}</style>
       {/* Scrollable content */}
       <div className="flex-1 overflow-y-auto px-5 pt-12 pb-4">
 
@@ -234,17 +284,43 @@ export default function Dashboard({ onNavigate, gems = 240 }) {
           >
             <div className="flex items-start justify-between mb-2">
               <p className="text-[#0a2e22] text-xs font-bold uppercase tracking-widest">Your One Change</p>
-              <button
-                onClick={() => setDismissed(true)}
-                className="text-[#0a2e22]/50 text-lg leading-none -mt-0.5 hover:text-[#0a2e22]/80 transition-colors"
-                aria-label="Dismiss"
-              >
-                ×
-              </button>
+              <div className="flex items-center gap-2 flex-shrink-0 ml-2">
+                <span
+                  className="text-[10px] font-bold px-1.5 py-0.5 rounded-md leading-none"
+                  style={{ backgroundColor: "rgba(10,46,34,0.15)", color: "#0a2e22" }}
+                >
+                  ✨ AI
+                </span>
+                <button
+                  onClick={() => setDismissed(true)}
+                  className="text-[#0a2e22]/50 text-lg leading-none -mt-0.5 hover:text-[#0a2e22]/80 transition-colors"
+                  aria-label="Dismiss"
+                >
+                  ×
+                </button>
+              </div>
             </div>
-            <p className="text-[#0a2e22] text-sm leading-relaxed mb-4">
-              You've spent $180 on food delivery this month. Cook 3× this week and save $60.
-            </p>
+
+            {nudgeLoading ? (
+              <div className="mb-4 flex flex-col gap-2">
+                <div
+                  className="h-3 rounded-full w-full"
+                  style={{ backgroundColor: "rgba(10,46,34,0.2)", animation: "pulse 1.4s ease-in-out infinite" }}
+                />
+                <div
+                  className="h-3 rounded-full w-4/5"
+                  style={{ backgroundColor: "rgba(10,46,34,0.2)", animation: "pulse 1.4s ease-in-out 0.2s infinite" }}
+                />
+              </div>
+            ) : (
+              <p
+                className="text-[#0a2e22] text-sm leading-relaxed mb-4"
+                style={{ animation: "fadeIn 0.5s ease-out forwards" }}
+              >
+                {nudge}
+              </p>
+            )}
+
             <button
               className="text-[#0a2e22] text-xs font-bold border border-[#0a2e22]/25 rounded-lg px-4 py-2 hover:bg-[#0a2e22]/10 transition-colors"
               onClick={() => setDismissed(true)}
